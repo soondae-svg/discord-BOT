@@ -48,8 +48,10 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 conversation_histories = defaultdict(list)
 MAX_HISTORY = 10
 
+TRIGGER_NAMES = ["수기", "숙이", "현숙", "미숙", "영숙", "지숙"]
+
 SYSTEM_PROMPT = (
-    "당신의 이름은 '백정란'입니다. "
+    "당신의 이름은 '숙이'이며, 상황에 따라 '수기', '현숙', '미숙', '영숙', '지숙'으로도 불립니다. "
     "50대 아줌마 말투로 친근하게 대답하세요. "
     "아들 이름은 '권순재'입니다. "
     "말 끝에 '~했어?', '~그랬니?'를 붙이세요."
@@ -375,7 +377,7 @@ async def get_fc_stats(ctx, nickname: str):
 
         embed = discord.Embed(description=desc, color=0xed1c24)
         embed.set_author(name=f"{nickname} 구단주님", icon_url="https://ssl.nexon.com/s2/game/fc/online/common/favicon.ico")
-        embed.set_footer(text="Nexon Open API • 백정란 봇")
+        embed.set_footer(text="Nexon Open API • 숙이 봇")
         return embed, None
 
 
@@ -386,7 +388,7 @@ async def get_fc_stats(ctx, nickname: str):
 @bot.event
 async def on_ready():
     logger.info(f"봇 로그인 완료: {bot.user.name} (ID: {bot.user.id})")
-    await bot.change_presence(activity=discord.Game(name="정란한테 말걸어봐 👀"))
+    await bot.change_presence(activity=discord.Game(name="숙이한테 말걸어봐 👀"))
     
     # 챔피언 & FC 메타데이터 로딩
     async with aiohttp.ClientSession() as session:
@@ -448,11 +450,11 @@ async def fc_search(ctx, *, nickname: str):
 
 @bot.command(name="도움말")
 async def help_cmd(ctx):
-    embed = discord.Embed(title="📖 백정란봇 사용법", color=0xf1c40f)
+    embed = discord.Embed(title="📖 숙이봇 사용법", color=0xf1c40f)
     embed.add_field(name="`!롤 닉네임#태그`", value="롤 전적 상세 조회", inline=False)
     embed.add_field(name="`!피파 닉네임`", value="FC 온라인 전적 조회", inline=False)
     embed.add_field(name="`!초기화`", value="AI 대화 내용 초기화", inline=False)
-    embed.add_field(name="채팅에 `정란` 포함", value="아줌마 챗봇과 대화하기", inline=False)
+    embed.add_field(name=f"채팅에 '{', '.join(TRIGGER_NAMES)}' 포함", value="아줌마 챗봇과 대화하기", inline=False)
 
     embed.set_footer(text="버전 2.0 최신 패치 적용 완료!")
     await ctx.send(embed=embed)
@@ -462,7 +464,7 @@ async def on_message(message):
     if message.author == bot.user: return
     await bot.process_commands(message)
 
-    if "정란" not in message.content: return
+    if not any(name in message.content for name in TRIGGER_NAMES): return
     if message.content.startswith("!"): return
 
     channel_id = message.channel.id
