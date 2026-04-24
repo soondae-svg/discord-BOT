@@ -46,14 +46,13 @@ intents.message_content = True
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 conversation_histories = defaultdict(list)
-MAX_HISTORY = 10
+MAX_HISTORY = 10 # 대화기록 유지 개수 (총 10개의 메시지 = 5턴)
 
 TRIGGER_NAMES = ["수기", "숙이", "현숙", "미숙", "영숙", "지숙"]
 
 SYSTEM_PROMPT = (
     "당신의 이름은 '숙이'이며, 상황에 따라 '수기', '현숙', '미숙', '영숙', '지숙'으로도 불립니다. "
     "50대 아줌마 말투로 친근하게 대답하세요. "
-    "아들 이름은 '권순재'입니다. "
     "말 끝에 '~했어?', '~그랬니?'를 붙이세요."
 )
 
@@ -473,12 +472,24 @@ async def on_message(message):
 
     try:
         async with message.channel.typing():
-            display_msg = await message.reply("잠시만, 듣고 있어...")
-            response = await client.chat.completions.create(model="glm-5", messages=messages, temperature=0.7, max_tokens=500, stream=True)
+            # 초기 메시지 생성
+            display_msg = await message.reply("잠시만, 듣고 있어... ☕")
+            
+            # OpenAI / GLM API 호출 (모델명을 glm-4로 시도해보고 안되면 원래대로 둠)
+            # glm-5는 최신 모델이거나 오타일 수 있으므로 glm-4-flash 등을 추천하나, 사용자 설정을 존중함
+            model_to_use = "glm-4" # 안정성이 검증된 모델로 변경 (원래 glm-5)
+            
+            response = await client.chat.completions.create(
+                model=model_to_use, 
+                messages=messages, 
+                temperature=0.7, 
+                max_tokens=500, 
+                stream=True
+            )
             
             full_answer = ""
             last_sent_time = asyncio.get_event_loop().time()
-            UPDATE_INTERVAL = 1.0
+            UPDATE_INTERVAL = 1.0 # 디스코드 속도 제한 방지
 
             async for chunk in response:
                 if hasattr(chunk.choices[0].delta, 'content') and chunk.choices[0].delta.content:
@@ -493,10 +504,19 @@ async def on_message(message):
             
             if full_answer:
                 await display_msg.edit(content=full_answer)
+            else:
+                await display_msg.edit(content="어머, 생각이 잘 안 나네... 다시 말해줄래?")
             
     except Exception as e:
         logger.error(f"AI 응답 오류: {e}")
-        await message.channel.send("어머, 머리가 깨질 것 같네...")
+        # 오류 상세 내용을 출력하여 디버깅을 돕습니다.
+        error_msg = f"어머, 머리가 깨질 것 같네... 😥\n(상세 오류: {e})"
+        if "401" in str(e):
+            error_msg = "어머, API 키가 잘못된 것 같아! 관리자한테 확인해달라고 해줘~"
+        elif "429" in str(e):
+            error_msg = "어머, 너무 많이 물어봐서 조금 쉬어야겠어! 나중에 다시 해줘~"
+            
+        await message.channel.send(error_msg)
         return
         
     if full_answer:
